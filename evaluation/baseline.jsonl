@@ -1,0 +1,9 @@
+{"id":"java_npe_001","prompt":"Why does this Java code fail? String name = null; System.out.println(name.length());","expected_root_cause":"name is null and length() dereferences the null reference"}
+
+{"id":"java_index_001","prompt":"Why does this Java code fail? int[] numbers = {10, 20, 30}; System.out.println(numbers[3]);","expected_root_cause":"the array has indexes 0 through 2, so index 3 is out of bounds"}
+
+{"id":"java_parse_001","prompt":"Why does this Java code fail? int age = Integer.parseInt(\"twenty\");","expected_root_cause":"the string twenty is not a valid integer and causes NumberFormatException"}
+
+{"id":"java_cast_001","prompt":"Why can this Java code fail? Object value = \"hello\"; Integer number = (Integer) value;","expected_root_cause":"the actual object is a String and cannot be cast to Integer, causing ClassCastException"}
+
+{"id":"java_optional_001","prompt":"Why can this Java code fail? User user = repository.findById(id).orElse(null); return user.getName();","expected_root_cause":"findById may return an empty Optional, making user null before getName is called"}

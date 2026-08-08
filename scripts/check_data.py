@@ -1,0 +1,20 @@
+"""Fail fast on malformed JSONL and exact prompt leakage across splits."""
+import json, sys
+from pathlib import Path
+
+def load(path):
+    rows=[]
+    for n,line in enumerate(open(path),1):
+        if not line.strip():
+            continue
+        try: rows.append(json.loads(line))
+        except json.JSONDecodeError as e: raise SystemExit(f"{path}:{n}: {e}")
+    return rows
+
+root=Path(__file__).parents[1]
+train=load(root/"data/train.jsonl"); valid=load(root/"data/valid.jsonl"); test=load(root/"evaluation/benchmark.jsonl")
+train_prompts={r["messages"][1]["content"].strip().lower() for r in train+valid}
+test_prompts={r["prompt"].strip().lower() for r in test}
+overlap=train_prompts & test_prompts
+if overlap: raise SystemExit(f"exact prompt leakage: {overlap}")
+print(f"OK: train={len(train)}, valid={len(valid)}, held_out={len(test)}, exact_overlap=0")
