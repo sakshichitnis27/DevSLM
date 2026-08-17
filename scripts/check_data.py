@@ -6,7 +6,7 @@ def load(path):
     rows=[]
     for n,line in enumerate(open(path),1):
         if not line.strip():
-            continue
+            raise SystemExit(f"{path}:{n}: blank lines are not supported by MLX-LM")
         try: rows.append(json.loads(line))
         except json.JSONDecodeError as e: raise SystemExit(f"{path}:{n}: {e}")
     return rows

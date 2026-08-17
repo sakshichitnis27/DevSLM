@@ -17,6 +17,8 @@ def main():
     model, tok = load_engine(args.model, args.adapter)
     with open(args.benchmark) as src, open(args.output, "w") as dst:
         for line in src:
+            if not line.strip():
+                continue
             case = json.loads(line)
             messages = [{"role":"system","content":SYSTEM_PROMPT},{"role":"user","content":case["prompt"]}]
             prompt = tok.apply_chat_template(messages, add_generation_prompt=True)
@@ -24,4 +26,3 @@ def main():
             dst.write(json.dumps({**case, "model_response": response}, ensure_ascii=False) + "\n")
 
 if __name__ == "__main__": main()
-

@@ -1,17 +1,20 @@
 model: mlx-community/Qwen2.5-Coder-3B-Instruct-4bit
 data: data
-train: data/train.jsonl
-valid: data/valid.jsonl
+train: true
 adapter_path: adapters/devslm-v1
 fine_tune_type: lora
 num_layers: 8
 lora_parameters:
   rank: 8
-  alpha: 16
+  scale: 20.0
   dropout: 0.0
 learning_rate: 1.0e-5
 batch_size: 1
-iters: 250
+iters: 50
+mask_prompt: true
+val_batches: -1
+steps_per_report: 5
+steps_per_eval: 10
+save_every: 25
 seed: 42
 max_seq_length: 1024
-

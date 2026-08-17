@@ -52,7 +52,7 @@ PYTHONPATH=src python src/train.py --dry-run
 PYTHONPATH=src python src/train.py
 ```
 
-The intended first run uses rank 8, 8 LoRA layers, batch size 1, learning rate `1e-5`, and 250 iterations. Record the actual MLX-LM logs, adapter path, training time, and validation loss in a run note; this repository does not claim results until a run is completed.
+The intended first run uses rank 8, scale 20, 8 LoRA layers, batch size 1, learning rate `1e-5`, prompt masking, and 50 iterations. Record the actual MLX-LM logs, adapter path, training time, and validation loss in a run note; this repository does not claim results until a run is completed. Because the starter dataset is deliberately small, treat this as a pipeline experiment and expand the training set before making model-quality claims.
 
 Run held-out evaluation separately for each model/adaptor and save different output files:
 
@@ -80,4 +80,3 @@ The script records model/adaptor, generation and wall-clock time, and response l
 ## Limitations
 
 The dataset is intentionally small and is a first local fine-tuning experiment, not a production benchmark. Manual scoring is subjective and should be performed blind where possible. Repository context selection is heuristic. Results depend on MLX-LM version, sampling settings, Apple Silicon hardware, and the exact adapter run. The model can still be wrong; users should verify suggested fixes and run tests.
-
