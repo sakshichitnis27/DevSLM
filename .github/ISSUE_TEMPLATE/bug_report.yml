@@ -1,0 +1,23 @@
+name: Bug report
+description: Report a reproducible DevSLM problem
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: Include the command and complete error output.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Environment
+      description: macOS version, chip, Python version, and MLX-LM version.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Minimal reproduction
+    validations:
+      required: true
+

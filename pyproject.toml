@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "devslm-local"
+version = "0.1.0"
+description = "A fully local software-debugging assistant for Apple Silicon using MLX-LM"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Sakshi Chitnis"}]
+keywords = ["mlx", "local-llm", "lora", "debugging", "apple-silicon"]
+dependencies = ["mlx-lm==0.31.3"]
+
+[project.scripts]
+devslm = "devslm.__main__:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+

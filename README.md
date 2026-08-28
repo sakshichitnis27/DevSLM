@@ -1,82 +1,197 @@
-# DevSLM
+<p align="center">
+  <img src="assets/devslm-hero.png" alt="DevSLM — Local AI for Software Debugging" width="100%" />
+</p>
 
-DevSLM is a local software-debugging assistant built around `mlx-community/Qwen2.5-Coder-3B-Instruct-4bit` and MLX-LM. The project is designed for Apple Silicon and keeps inference, training, evaluation, and repository context local after the model has been downloaded.
+<h1 align="center">DevSLM</h1>
 
-This project fine-tunes an existing open-source coding model with LoRA/QLoRA-style adapters; it does not train a 3B model from random weights.
+<p align="center">
+  <strong>A private, fully local software-debugging assistant for Apple Silicon.</strong><br/>
+  Qwen2.5-Coder 3B · MLX-LM · 4-bit inference · LoRA fine-tuning · held-out evaluation
+</p>
 
-## What is included
+<p align="center">
+  <a href="https://github.com/sakshichitnis27/DevSLM/actions/workflows/quality.yml"><img src="https://github.com/sakshichitnis27/DevSLM/actions/workflows/quality.yml/badge.svg" alt="Quality checks" /></a>
+  <img src="https://img.shields.io/badge/Apple%20Silicon-Local%20Inference-111827" alt="Apple Silicon" />
+  <img src="https://img.shields.io/badge/MLX--LM-0.31.3-7c3aed" alt="MLX-LM 0.31.3" />
+  <img src="https://img.shields.io/badge/license-MIT-10b981" alt="MIT license" />
+</p>
 
-- Original progression scripts in `src/local_chat.py`, `src/generate_once.py`, and `src/devslm_chat.py`.
-- Original five-case smoke baseline in `evaluation/baseline.jsonl` and its preserved outputs in `evaluation/baseline_results.jsonl`.
-- A separate prompted baseline runner: `src/prompted_baseline.py`.
-- A held-out 14-case benchmark spanning Java, Spring, Python, SQL, Git, Docker, and Linux, with difficulty and structured expected fixes.
-- Small chat-format training/validation splits under `data/`. Held-out benchmark prompts are not copied into training data.
-- Manual scoring in `src/score.py`; no external LLM judge and no fabricated scores.
-- Local CLI: `python -m devslm debug ...` and repository-aware `python -m devslm analyze ...`.
-- Reproducible LoRA configuration in `configs/lora.yaml`, plus latency measurement in `src/benchmark.py`.
+DevSLM accepts an error message, stack trace, and code—or selects bounded context from a repository—and returns a concise diagnosis with `ROOT CAUSE`, `EVIDENCE`, and `FIX`. Inference runs locally after the base model is downloaded: no paid inference API is used.
 
-## Setup
+> [!IMPORTANT]
+> DevSLM fine-tunes an existing open-source model. It does not train a 3B model from scratch, and this repository does not redistribute model or adapter weights.
+
+## Demo
 
 ```bash
+devslm debug \
+  --error "NullPointerException at UserService.java:42" \
+  --stacktrace "at UserService.getName(UserService.java:42)" \
+  --code "User user = repository.findById(id).orElse(null); return user.getName();"
+```
+
+```text
+ROOT CAUSE:
+findById can return an empty Optional. orElse(null) then assigns null to user,
+and getName() dereferences it.
+
+EVIDENCE:
+The supplied code explicitly converts the empty result to null before getName().
+
+FIX:
+Keep the value as Optional or throw a domain-specific not-found exception.
+```
+
+## Highlights
+
+- Fully local 4-bit inference with `mlx-community/Qwen2.5-Coder-3B-Instruct-4bit`.
+- LoRA/QLoRA-style adapter training on Apple Silicon with reproducible configuration.
+- Structured, evidence-first debugging responses designed to discourage speculation.
+- Repository-aware mode that ignores dependencies/build artifacts and caps selected context.
+- Held-out benchmark across Java, Spring, Python, SQL, Git, Docker, and Linux.
+- Human scoring workflow with no external LLM judge and no fabricated metrics.
+- Real v1 experiment artifacts, limitations, unit tests, and GitHub Actions checks.
+
+## Architecture
+
+```text
+ Error / stack trace / code                 Repository path + error
+             |                                      |
+             |                              bounded file selection
+             |                                      |
+             +------------------+-------------------+
+                                |
+                     structured chat prompt
+                                |
+             Qwen2.5-Coder-3B-Instruct-4bit
+                      + optional LoRA adapter
+                                |
+                 ROOT CAUSE · EVIDENCE · FIX
+```
+
+See [docs/architecture.md](docs/architecture.md) for component boundaries and data flow.
+
+## Measured v1 experiment
+
+| Metric | Measured value |
+|---|---:|
+| Trainable parameters | 3.326M / 3,085.939M (0.108%) |
+| Peak observed memory | 2.502 GB |
+| Best reported validation loss | 2.258 at step 30 |
+| Final validation loss | 2.581 |
+| Prompted-base mean response length | 1,039.5 characters |
+| DevSLM v1 mean response length | 312.9 characters |
+
+The adapter made responses approximately 70% shorter, but it did **not** establish an accuracy improvement. Validation loss rose after step 30 and manual inspection found several regressions and unsupported claims. The honest conclusion is that v1 validates the local training/evaluation pipeline and response-format specialization, while a larger curated dataset is required for model-quality claims. Read the full [v1 experiment report](docs/experiment-v1.md) and [model card](MODEL_CARD.md).
+
+## Quick start
+
+Requirements: Apple Silicon Mac, Python 3.10+, and enough disk space for the downloaded base model.
+
+```bash
+git clone https://github.com/sakshichitnis27/DevSLM.git
+cd DevSLM
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m mlx_lm --help
+python -m pip install --upgrade pip
+python -m pip install -e .
 python scripts/check_data.py
 ```
 
-MLX-LM is Apple-Silicon-specific. The training wrapper intentionally prints the command and relies on the installed version's help rather than assuming all CLI flags are stable.
+The first inference downloads the model through Hugging Face/MLX-LM. Later runs use the local cache.
 
-## Local debugging
+### Debug a snippet
 
 ```bash
-PYTHONPATH=src python -m devslm debug \
-  --error 'NullPointerException at UserService.java:42' \
-  --stacktrace 'at UserService.getName(UserService.java:42)' \
-  --code 'User user = repository.findById(id).orElse(null); return user.getName();'
-
-PYTHONPATH=src python -m devslm analyze ./some-project \
-  --error 'Connection refused on port 8080' \
-  --stacktrace 'at Client.connect(Client.java:18)'
+devslm debug \
+  --error "TypeError: unsupported operand type" \
+  --stacktrace "File service.py, line 18" \
+  --code "total = price + discount"
 ```
 
-Repository analysis ignores `.git`, virtual environments, dependency directories, build outputs, binaries, and unrelated text files. It ranks a small set of files by query matches and caps context size.
+### Analyze a repository
 
-## Training and evaluation
+```bash
+devslm analyze ./some-project \
+  --error "Connection refused on port 8080" \
+  --stacktrace "at Client.connect(Client.java:18)"
+```
 
-Inspect the installed MLX-LM version before training:
+### Use a local adapter
+
+Adapter weights are intentionally ignored by Git. Train or place one locally, then run:
+
+```bash
+devslm debug --adapter adapters/devslm-v1 \
+  --error "NullPointerException" \
+  --code "return user.getName();"
+```
+
+## Train
+
+Inspect the installed interface before any version-sensitive run:
 
 ```bash
 python -m mlx_lm lora --help
-PYTHONPATH=src python src/train.py --dry-run
-PYTHONPATH=src python src/train.py
+python src/train.py --dry-run
+python src/train.py
 ```
 
-The intended first run uses rank 8, scale 20, 8 LoRA layers, batch size 1, learning rate `1e-5`, prompt masking, and 50 iterations. Record the actual MLX-LM logs, adapter path, training time, and validation loss in a run note; this repository does not claim results until a run is completed. Because the starter dataset is deliberately small, treat this as a pipeline experiment and expand the training set before making model-quality claims.
+The checked-in v1 configuration uses rank 8, scale 20, eight adapted layers, batch size 1, prompt masking, learning rate `1e-5`, sequence length 1,024, and 50 iterations. The adapter is saved locally under `adapters/devslm-v1/` and excluded from Git.
 
-Run held-out evaluation separately for each model/adaptor and save different output files:
+## Evaluate
 
 ```bash
-PYTHONPATH=src python src/evaluate.py --output evaluation/base_results.jsonl
-PYTHONPATH=src python src/evaluate.py --adapter adapters/devslm-v1 --output evaluation/devslm_v1_results.jsonl
+python src/evaluate.py --output evaluation/base_results.jsonl
+python src/evaluate.py \
+  --adapter adapters/devslm-v1 \
+  --output evaluation/devslm_v1_results.jsonl
 ```
 
-Annotate each response with `root_cause_correct`, `fix_correct`, `unsupported_claims`, and `conciseness` (0 or 1), then summarize:
+Score each result for root-cause correctness, fix correctness, evidence grounding, and conciseness, then summarize:
 
 ```bash
-PYTHONPATH=src python src/score.py evaluation/manual_scores.jsonl
+python src/score.py evaluation/manual_scores.jsonl
 ```
 
-`unsupported_claims=1` means the response stayed within the supplied evidence. Keep scoring policy and results with the experiment. Do not compare or advertise models using unrun experiments.
+The checked-in v1 benchmark contains 13 held-out cases with preserved outputs. An additional 14-case v2 challenge set expands concurrency, framework proxying, iterator behavior, SQL NULL semantics, safe Git recovery, container lifecycle, and Linux filesystem diagnostics. V2 has not been used for published model-quality claims. Training and all test prompts are checked for exact overlap by `scripts/check_data.py`.
 
-## Performance
+## Test
 
 ```bash
-PYTHONPATH=src python src/benchmark.py --output evaluation/benchmark_results.jsonl
+python scripts/check_data.py
+PYTHONPATH=src python -m unittest discover -s tests -v
+python -m compileall -q src scripts tests
 ```
 
-The script records model/adaptor, generation and wall-clock time, and response length. It does not invent tokens/second or memory numbers when the runtime does not expose reliable counters.
+## Repository layout
 
-## Limitations
+```text
+DevSLM/
+├── assets/              # README artwork
+├── configs/             # reproducible LoRA settings
+├── data/                # chat-format train/validation splits
+├── docs/                # architecture and experiment reports
+├── evaluation/          # held-out cases and preserved outputs
+├── scripts/             # integrity checks
+├── src/devslm/          # installable CLI and local inference
+├── tests/               # dependency-light unit tests
+├── MODEL_CARD.md
+└── pyproject.toml
+```
 
-The dataset is intentionally small and is a first local fine-tuning experiment, not a production benchmark. Manual scoring is subjective and should be performed blind where possible. Repository context selection is heuristic. Results depend on MLX-LM version, sampling settings, Apple Silicon hardware, and the exact adapter run. The model can still be wrong; users should verify suggested fixes and run tests.
+## Roadmap
+
+- Curate 80–150 diverse, evidence-grounded training cases without benchmark leakage.
+- Expand validation to 15–25 cases and save checkpoints every five steps.
+- Add blinded human scores for base, prompted base, and adapter checkpoints.
+- Improve repository ranking with stack-frame and symbol extraction.
+- Add reliable throughput and memory benchmarks across quantization variants.
+
+## Responsible use and limitations
+
+DevSLM can produce plausible but incorrect diagnoses. Repository selection is heuristic, manual scoring is subjective, and v1 is intentionally small. Verify fixes through source inspection, tests, and normal code review. Do not use model output as an autonomous production change.
+
+## License
+
+[MIT](LICENSE) © 2026 Sakshi Chitnis

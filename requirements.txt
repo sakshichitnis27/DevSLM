@@ -1,4 +1,2 @@
-# Core runtime is intentionally small. Install MLX-LM on Apple Silicon with:
-#   python -m pip install -r requirements.txt
-mlx-lm>=0.21.0
-
+# Pinned to the version used for the recorded v1 experiment.
+mlx-lm==0.31.3
